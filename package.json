@@ -7,7 +7,7 @@
   "license": "ISC",
   "main": "dist-electron/main.js",
   "scripts": {
-    "postinstall": "install-electron",
+    "prepare": "install-electron",
     "dev": "vite",
     "build": "vite build && electron-builder",
     "build:dir": "vite build && electron-builder --dir",

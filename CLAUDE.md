@@ -5,7 +5,7 @@ Guidance for Claude Code when working in this repository.
 ## Commands
 
 ```sh
-npm install        # also fetches the Electron binary (postinstall)
+npm install        # also fetches the Electron binary (prepare)
 npm run dev        # vite dev server + app with devtools
 npm run pack       # bundle only, to dist/ and dist-electron/
 npm run build:dir  # unpacked app in release/
@@ -31,7 +31,8 @@ Built with vite + vite-plugin-electron, packaged with electron-builder.
 ## Gotchas
 
 - Electron >= 45 has no postinstall download, hence the
-  `postinstall: install-electron` script.
+  `prepare: install-electron` script (not `postinstall`, which
+  would also run, and fail, for anyone installing the npm package).
 - Only `node-blink1` belongs in `dependencies`. Everything the UI uses
   is bundled by vite and stays in `devDependencies`, otherwise
   electron-builder ships it twice.
