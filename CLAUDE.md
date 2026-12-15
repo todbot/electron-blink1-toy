@@ -35,6 +35,9 @@ Built with vite + vite-plugin-electron, packaged with electron-builder.
 - Only `node-blink1` belongs in `dependencies`. Everything the UI uses
   is bundled by vite and stays in `devDependencies`, otherwise
   electron-builder ships it twice.
+- `node-hid` ships N-API prebuilds, so `npmRebuild` is `false`.
+  Keep it off: the rebuild runs node-gyp, which breaks with the
+  `tar` 8 override on a machine without cached Electron headers (CI).
 - Tod's npm config has `min-release-age=15`, so "latest" means the
   newest version at least 15 days old. Don't work around it.
 - `overrides` in `package.json` pin patched `tar` and `minimatch` for
