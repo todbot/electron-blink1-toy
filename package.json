@@ -27,6 +27,7 @@
   "build": {
     "appId": "com.todbot.electron-blink1-toy",
     "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
+    "npmRebuild": false,
     "afterSign": "scripts/notarize.js",
     "directories": {
       "output": "release"
