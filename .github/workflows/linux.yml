@@ -2,14 +2,24 @@ name: Linux Build
 
 on:
   push:
+    branches: ['**']
   pull_request:
   release:
-    types: [created]
+    types: [published]
   workflow_dispatch:
+    inputs:
+      upload_to_release:
+        description: 'Upload the zip to the latest GitHub release'
+        type: boolean
+        default: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      UPLOAD: ${{ github.event_name == 'release' || inputs.upload_to_release }}
+    permissions:
+      contents: write
 
     steps:
       - name: Check out Git repository
@@ -24,21 +34,21 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Pack (bundle only)
-        run: npm run pack
-
-      - name: Build (draft, unsigned)
+      - name: Build
         run: npm run dist:draft
-
-      - name: Build (published)
-        if: "contains(github.event.head_commit.message, '[publish]')"
-        run: npm run dist
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v5
         with:
           name: electron-blink1-toy-${{ runner.os }}
-          path: |
-            release/*.zip
-            release/*.AppImage
-            release/*.snap
+          path: release/*.zip
+          if-no-files-found: error
+
+      - name: Upload to release
+        if: env.UPLOAD == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          [ -n "$TAG" ] || TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[0].tag_name')
+          gh release upload --clobber "$TAG" release/*.zip

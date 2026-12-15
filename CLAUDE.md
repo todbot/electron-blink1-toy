@@ -46,3 +46,12 @@ Built with vite + vite-plugin-electron, packaged with electron-builder.
 - Notarization runs from `scripts/notarize.js` and is skipped when
   the `APPLE_*` env vars are unset. CI builds are in
   `.github/workflows/`.
+
+## Releasing
+
+- Default branch is `main`. Tags have no `v` (`0.9.0`), release titles
+  are `electron-blink1-toy X.Y.Z`.
+- Publishing a GitHub release runs the three build workflows, which
+  sign (mac: notarize too) and `gh release upload` their zips to it.
+- Each workflow can also be run by hand with `sign` and
+  `upload_to_release` inputs. Push and PR builds are unsigned.

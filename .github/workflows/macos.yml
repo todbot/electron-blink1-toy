@@ -2,28 +2,29 @@ name: macOS Build
 
 on:
   push:
+    branches: ['**']
   pull_request:
   release:
-    types: [created]
+    types: [published]
   workflow_dispatch:
     inputs:
       sign:
         description: 'Sign and notarize'
         type: boolean
         default: false
-
-env:
-  CSC_NAME: ${{ secrets.CSC_NAME }}
-  MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
-  MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
-  APPLE_ID: ${{ secrets.APPLE_ID }}
-  APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-  APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-  GH_TOKEN: ${{ secrets.GH_TOKEN }}
+      upload_to_release:
+        description: 'Upload the zips to the latest GitHub release'
+        type: boolean
+        default: false
 
 jobs:
   build:
     runs-on: macos-latest
+    env:
+      SIGN: ${{ github.event_name == 'release' || inputs.sign }}
+      UPLOAD: ${{ github.event_name == 'release' || inputs.upload_to_release }}
+    permissions:
+      contents: write
 
     steps:
       - name: Check out Git repository
@@ -38,14 +39,15 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Build (draft, unpacked)
-        run: |
-          unset CSC_IDENTITY_AUTO_DISCOVERY
-          unset APPLE_TEAM_ID
-          npm run dist:draft -- -c.mac.identity=null
+      - name: Build (unsigned)
+        if: env.SIGN != 'true'
+        run: npm run dist:draft -- -c.mac.identity=null
 
       - name: Codesign setup for macOS
-        continue-on-error: true
+        if: env.SIGN == 'true'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
         run: |
           echo $MACOS_CERTIFICATE | base64 --decode > certificate.p12
           security create-keychain -p actions build.keychain
@@ -53,15 +55,30 @@ jobs:
           security unlock-keychain -p actions build.keychain
           security import certificate.p12 -k build.keychain -P $MACOS_CERTIFICATE_PWD -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k actions build.keychain
-          
+          rm certificate.p12
+
+      # scripts/notarize.js notarizes when the APPLE_* vars are set
       - name: Build (signed & notarized)
-        if: "(contains(github.event.head_commit.message, '[publish]') || inputs.sign) && env.MACOS_CERTIFICATE != '' && env.MACOS_CERTIFICATE_PWD != ''"
-        run: npm run build 
+        if: env.SIGN == 'true'
+        env:
+          CSC_NAME: ${{ secrets.CSC_NAME }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: npm run dist:draft
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v5
         with:
           name: electron-blink1-toy-${{ runner.os }}
-          path: |
-            release/*.zip
-            release/*.dmg
+          path: release/*.zip
+          if-no-files-found: error
+
+      - name: Upload to release
+        if: env.UPLOAD == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          [ -n "$TAG" ] || TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[0].tag_name')
+          gh release upload --clobber "$TAG" release/*.zip
